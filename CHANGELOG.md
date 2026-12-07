@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- README overhauled to expose the full feature surface: new "Features at a
+  Glance" summary; previously undocumented capabilities now covered (progress
+  counter, section-divider auto-centering, theme-following incl. dark themes,
+  responsive/mobile behavior, accessibility, strikethrough & task lists,
+  sidebar highlight sync); a `--slide-*` variable reference table; CLI
+  reference with `install` idempotency details; HTML-renderer-only and
+  chapter-isolation guarantees; and a Requirements section.
+
 ## [0.5.0] - 2026-12-06
 
 ### Added
