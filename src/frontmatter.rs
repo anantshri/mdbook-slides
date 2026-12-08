@@ -79,7 +79,8 @@ mod tests {
 
     #[test]
     fn test_unknown_frontmatter_fields_ignored() {
-        let input = "---\nslides: true\ntheme: white\nrevealOptions:\n  transition: fade\n---\nContent\n";
+        let input =
+            "---\nslides: true\ntheme: white\nrevealOptions:\n  transition: fade\n---\nContent\n";
         let result = parse_frontmatter(input).unwrap();
         assert!(result.config.slides);
         assert_eq!(result.content, "Content\n");

@@ -15,9 +15,7 @@ pub fn install(book_dir: &Path) -> Result<()> {
     let toml_content = fs::read_to_string(&toml_path)
         .with_context(|| format!("Failed to read {}", toml_path.display()))?;
 
-    let mut doc: DocumentMut = toml_content
-        .parse()
-        .context("Failed to parse book.toml")?;
+    let mut doc: DocumentMut = toml_content.parse().context("Failed to parse book.toml")?;
 
     // Add [preprocessor.slides] if not present
     if doc.get("preprocessor").is_none() {
@@ -46,8 +44,7 @@ pub fn install(book_dir: &Path) -> Result<()> {
     fs::create_dir_all(&css_dir)
         .with_context(|| format!("Failed to create {}", css_dir.display()))?;
 
-    fs::write(css_dir.join("slides.css"), BRIDGE_CSS)
-        .context("Failed to write slides.css")?;
+    fs::write(css_dir.join("slides.css"), BRIDGE_CSS).context("Failed to write slides.css")?;
     fs::write(css_dir.join("slides-print.css"), PRINT_CSS)
         .context("Failed to write slides-print.css")?;
 

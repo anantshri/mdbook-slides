@@ -32,6 +32,16 @@ This slide has speaker notes.
 
 ---
 
+## Notes & Admonitions
+
+> [!NOTE]
+> mdBook admonitions render on slides too — with the same styling as regular chapters.
+
+> [!WARNING]
+> Print/PDF keeps them intact, but landscape pages re-wrap the text.
+
+---
+
 ## Two Columns
 
 <div class="cols">

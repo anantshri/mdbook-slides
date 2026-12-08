@@ -1,10 +1,9 @@
-use pulldown_cmark::{html, Event, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{html, BlockQuoteKind, CowStr, Event, Options, Parser, Tag, TagEnd};
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-static SLIDE_SEP: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?m)^---[ \t]*$").unwrap());
+static SLIDE_SEP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^---[ \t]*$").unwrap());
 
 /// Matches an opening heading tag `<h1>`–`<h6>` (optionally preceded by leading
 /// whitespace) at the very start of a rendered slide, so we can locate the
@@ -64,6 +63,58 @@ struct FirstHeading {
     text: String,
 }
 
+/// Enable tables, strikethrough, task lists and GFM blockquote tags (mdBook
+/// admonitions). ENABLE_GFM only gates `[!NOTE]`-style blockquote-tag parsing;
+/// it adds no other syntax.
+const MARKDOWN_OPTS: Options = Options::ENABLE_TABLES
+    .union(Options::ENABLE_STRIKETHROUGH)
+    .union(Options::ENABLE_TASKLISTS)
+    .union(Options::ENABLE_GFM);
+
+/// mdBook renders GFM alert blockquotes (`> [!NOTE]` …) as admonitions:
+/// `<blockquote class="blockquote-tag blockquote-tag-NOTE">` with a synthetic
+/// `blockquote-tag-title` paragraph holding an octicon and the kind name
+/// (mdbook-html 0.5.x, html/tree.rs + html/admonitions.rs). Slide markdown is
+/// rendered HERE, not by mdBook's renderer — by the time mdBook sees a deck it
+/// is one raw-HTML block and its admonition pass never runs — so we reproduce
+/// that markup verbatim. The class names hook into mdBook's own `general.css`
+/// (`blockquote-tag-*` border colors via the theme's `--blockquote-*-color`
+/// variables), so admonitions are styled identically to regular chapters,
+/// including dark themes. Icons are from GitHub, MIT License,
+/// see https://github.com/primer/octicons (same source mdBook uses).
+const ICON_NOTE: &str = r#"<path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"></path>"#;
+
+const ICON_TIP: &str = r#"<path d="M8 1.5c-2.363 0-4 1.69-4 3.75 0 .984.424 1.625.984 2.304l.214.253c.223.264.47.556.673.848.284.411.537.896.621 1.49a.75.75 0 0 1-1.484.211c-.04-.282-.163-.547-.37-.847a8.456 8.456 0 0 0-.542-.68c-.084-.1-.173-.205-.268-.32C3.201 7.75 2.5 6.766 2.5 5.25 2.5 2.31 4.863 0 8 0s5.5 2.31 5.5 5.25c0 1.516-.701 2.5-1.328 3.259-.095.115-.184.22-.268.319-.207.245-.383.453-.541.681-.208.3-.33.565-.37.847a.751.751 0 0 1-1.485-.212c.084-.593.337-1.078.621-1.489.203-.292.45-.584.673-.848.075-.088.147-.173.213-.253.561-.679.985-1.32.985-2.304 0-2.06-1.637-3.75-4-3.75ZM5.75 12h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1 0-1.5ZM6 15.25a.75.75 0 0 1 .75-.75h2.5a.75.75 0 0 1 0 1.5h-2.5a.75.75 0 0 1-.75-.75Z"></path>"#;
+
+const ICON_IMPORTANT: &str = r#"<path d="M0 1.75C0 .784.784 0 1.75 0h12.5C15.216 0 16 .784 16 1.75v9.5A1.75 1.75 0 0 1 14.25 13H8.06l-2.573 2.573A1.458 1.458 0 0 1 3 14.543V13H1.75A1.75 1.75 0 0 1 0 11.25Zm1.75-.25a.25.25 0 0 0-.25.25v9.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h6.5a.25.25 0 0 0 .25-.25v-9.5a.25.25 0 0 0-.25-.25Zm7 2.25v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 9a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z"></path>"#;
+
+const ICON_WARNING: &str = r#"<path d="M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z"></path>"#;
+
+const ICON_CAUTION: &str = r#"<path d="M4.47.22A.749.749 0 0 1 5 0h6c.199 0 .389.079.53.22l4.25 4.25c.141.14.22.331.22.53v6a.749.749 0 0 1-.22.53l-4.25 4.25A.749.749 0 0 1 11 16H5a.749.749 0 0 1-.53-.22L.22 11.53A.749.749 0 0 1 0 11V5c0-.199.079-.389.22-.53Zm.84 1.28L1.5 5.31v5.38l3.81 3.81h5.38l3.81-3.81V5.31L10.69 1.5ZM8 4a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 4Zm0 8a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"></path>"#;
+
+/// `(class suffix, icon svg, title text)` for an alert kind — mirrors
+/// mdbook-html's `admonitions::select_tag`.
+fn select_alert_tag(kind: BlockQuoteKind) -> (&'static str, &'static str, &'static str) {
+    match kind {
+        BlockQuoteKind::Note => ("note", ICON_NOTE, "Note"),
+        BlockQuoteKind::Tip => ("tip", ICON_TIP, "Tip"),
+        BlockQuoteKind::Important => ("important", ICON_IMPORTANT, "Important"),
+        BlockQuoteKind::Warning => ("warning", ICON_WARNING, "Warning"),
+        BlockQuoteKind::Caution => ("caution", ICON_CAUTION, "Caution"),
+    }
+}
+
+/// Render a GFM alert's inner events as mdBook's admonition markup (single
+/// string: no blank lines, so the type-6 block invariant holds).
+fn render_alert(kind: BlockQuoteKind, inner: Vec<Event>) -> String {
+    let (class_kind, icon, title) = select_alert_tag(kind);
+    let mut inner_html = String::new();
+    html::push_html(&mut inner_html, inner.into_iter());
+    format!(
+        "<blockquote class=\"blockquote-tag blockquote-tag-{class_kind}\"><p class=\"blockquote-tag-title\"><svg viewbox=\"0 0 16 16\" width=\"18\" height=\"18\">{icon}</svg>{title}</p>{inner_html}</blockquote>"
+    )
+}
+
 /// Split markdown content into individual slides on `---` separators.
 fn split_slides(markdown: &str) -> Vec<String> {
     SLIDE_SEP
@@ -98,19 +149,65 @@ fn render_markdown(markdown: &str) -> String {
 /// emitted as `Tag::Heading` by pulldown-cmark, so they are correctly ignored —
 /// the slide's first *markdown* heading wins.
 fn render_markdown_with_heading(markdown: &str) -> (String, Option<FirstHeading>) {
-    let opts = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
-    let parser = Parser::new_ext(markdown, opts);
+    let parser = Parser::new_ext(markdown, MARKDOWN_OPTS);
 
     // Single pass: collect events for rendering while capturing the first
-    // heading's level + plain-text content. We keep the events around so we can
-    // hand them to push_html after the loop (push_html consumes the iterator).
+    // heading's level + plain-text content, and routing GFM alert blockquotes
+    // into their own buffers. We keep the events around so we can hand them to
+    // push_html after the loop (push_html consumes the iterator).
     let mut events: Vec<Event> = Vec::new();
     let mut first_heading: Option<FirstHeading> = None;
     let mut buf: Option<String> = None; // buffering only while inside the target heading
     let mut open_level: Option<u8> = None;
+    // Stack of open GFM alerts: (kind, buffered inner events, count of plain
+    // blockquotes opened inside the alert). A nested alert pushes its own
+    // entry; a plain blockquote inside an alert just bumps the depth so its
+    // End is buffered instead of ending the alert. The alert ends when its
+    // own tagged End arrives at depth 0.
+    let mut alerts: Vec<(BlockQuoteKind, Vec<Event>, usize)> = Vec::new();
 
     for event in parser {
         match event {
+            // GFM alert: route everything up to its end into a buffer.
+            Event::Start(Tag::BlockQuote(Some(kind))) => {
+                alerts.push((kind, Vec::new(), 0));
+                continue;
+            }
+            // A plain blockquote opened inside an alert: track its depth so
+            // its End is buffered (nested alerts take care of themselves via
+            // their own stack entry).
+            Event::Start(Tag::BlockQuote(None)) if !alerts.is_empty() => {
+                let top = alerts.last_mut().expect("checked non-empty above");
+                top.2 += 1;
+                top.1.push(event);
+                continue;
+            }
+            Event::End(TagEnd::BlockQuote(_)) if !alerts.is_empty() => {
+                let top = alerts.last_mut().expect("checked non-empty above");
+                if top.2 > 0 {
+                    // Closes a plain blockquote inside the alert.
+                    top.2 -= 1;
+                    top.1.push(event);
+                    continue;
+                }
+                // Closes the alert itself: render it as mdBook admonition
+                // markup. A nested alert completes inside its parent's buffer.
+                let (kind, inner, _) = alerts.pop().expect("checked non-empty above");
+                let rendered = Event::Html(CowStr::from(render_alert(kind, inner)));
+                match alerts.last_mut() {
+                    Some((_, outer, _)) => outer.push(rendered),
+                    None => events.push(rendered),
+                }
+                continue;
+            }
+            _ if !alerts.is_empty() => {
+                alerts
+                    .last_mut()
+                    .expect("checked non-empty above")
+                    .1
+                    .push(event);
+                continue;
+            }
             Event::Start(Tag::Heading { level, .. })
                 if first_heading.is_none() && buf.is_none() =>
             {
@@ -126,7 +223,10 @@ fn render_markdown_with_heading(markdown: &str) -> (String, Option<FirstHeading>
                 let level_u = level_to_u8(level);
                 if open_level == Some(level_u) {
                     if let Some(text) = buf.take() {
-                        first_heading = Some(FirstHeading { level: level_u, text });
+                        first_heading = Some(FirstHeading {
+                            level: level_u,
+                            text,
+                        });
                     }
                     open_level = None;
                 }
@@ -134,6 +234,18 @@ fn render_markdown_with_heading(markdown: &str) -> (String, Option<FirstHeading>
             _ => {}
         }
         events.push(event);
+    }
+
+    // Defensive drain: pulldown-cmark always emits balanced End events, so
+    // the stack is empty here in practice. If input ever broke that
+    // assumption, rendering the leftovers beats silently dropping slide
+    // content.
+    while let Some((kind, inner, _)) = alerts.pop() {
+        let rendered = Event::Html(CowStr::from(render_alert(kind, inner)));
+        match alerts.last_mut() {
+            Some((_, outer, _)) => outer.push(rendered),
+            None => events.push(rendered),
+        }
     }
 
     let mut html_output = String::new();
@@ -202,7 +314,13 @@ fn anchorize_first_heading(html: &str, slug: &str) -> String {
 /// from terminating the type-6 HTML block started by the outer `<div>`.
 fn prevent_blank_lines(html: &str) -> String {
     html.lines()
-        .map(|line| if line.trim().is_empty() { "<!-- -->" } else { line })
+        .map(|line| {
+            if line.trim().is_empty() {
+                "<!-- -->"
+            } else {
+                line
+            }
+        })
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -613,6 +731,171 @@ mod tests {
         assert!(html.contains("Content"));
     }
 
+    // ---- mdBook admonitions (GFM alerts: `> [!NOTE]` etc.) ----
+
+    #[test]
+    fn test_render_presentation_alert_note() {
+        // mdBook admonitions are GFM alerts: a blockquote whose first line is
+        // [!NOTE]/[!TIP]/[!IMPORTANT]/[!WARNING]/[!CAUTION]. mdBook's renderer
+        // never sees slide markdown (the deck is raw HTML by then), so the deck
+        // renderer must emit mdBook's admonition markup itself.
+        let html = render_presentation("## Care\n\n> [!NOTE]\n> Watch out.\n", "Test");
+        assert!(
+            html.contains("blockquote-tag blockquote-tag-note"),
+            "{html}"
+        );
+        assert!(html.contains("blockquote-tag-title"));
+        assert!(html.contains("Watch out."));
+        // The raw marker must not leak as literal text.
+        assert!(!html.contains("[!NOTE]"));
+    }
+
+    #[test]
+    fn test_alert_markup_matches_mdbook_shape() {
+        // mdbook-html 0.5.x shape: blockquote.blockquote-tag.blockquote-tag-KIND
+        // with a synthetic title paragraph holding an svg octicon + kind name.
+        let (html, _) = render_markdown_with_heading("> [!WARNING]\n> body text");
+        assert!(html.contains(
+            r#"<blockquote class="blockquote-tag blockquote-tag-warning"><p class="blockquote-tag-title"><svg viewbox="0 0 16 16" width="18" height="18"><path"#),
+            "{html}"
+        );
+        assert!(html.contains("</svg>Warning</p>"), "{html}");
+        assert!(html.contains("body text"));
+        assert!(html.trim_end().ends_with("</blockquote>"), "{html}");
+    }
+
+    #[test]
+    fn test_alert_all_kinds() {
+        // Every GFM kind maps to mdBook's class suffix and title text.
+        for (marker, class, title) in [
+            ("[!NOTE]", "note", "Note"),
+            ("[!TIP]", "tip", "Tip"),
+            ("[!IMPORTANT]", "important", "Important"),
+            ("[!WARNING]", "warning", "Warning"),
+            ("[!CAUTION]", "caution", "Caution"),
+        ] {
+            let html = render_markdown_with_heading(&format!("> {marker}\n> x")).0;
+            assert!(
+                html.contains(&format!("blockquote-tag blockquote-tag-{class}")),
+                "{marker} -> {html}"
+            );
+            assert!(
+                html.contains(&format!("</svg>{title}</p>")),
+                "{marker} -> {html}"
+            );
+            assert!(!html.contains(marker), "marker leaked: {marker} -> {html}");
+        }
+    }
+
+    #[test]
+    fn test_plain_blockquote_unaffected() {
+        // A blockquote without a tag stays a plain blockquote (no alert classes).
+        let html = render_markdown_with_heading("> plain quote\n\n> [!NOTE]\n> alert").0;
+        assert!(html.contains("<blockquote>\n<p>plain quote</p>"), "{html}");
+        // Exactly two blockquotes; only the tagged one carries alert classes.
+        assert_eq!(html.matches("<blockquote").count(), 2);
+        assert_eq!(html.matches("blockquote-tag-note").count(), 1);
+        assert_eq!(html.matches("blockquote-tag-title").count(), 1);
+    }
+
+    #[test]
+    fn test_plain_blockquote_inside_alert() {
+        // A plain blockquote nested in an alert renders inside it.
+        let html = render_markdown_with_heading("> [!TIP]\n> outer\n>\n> > inner quote").0;
+        let alert_start = html.find("blockquote-tag-tip").expect("alert present");
+        assert!(
+            html[alert_start..].contains("<blockquote>\n<p>inner quote</p>"),
+            "{html}"
+        );
+        assert_eq!(html.matches("<blockquote").count(), 2);
+        assert_eq!(html.matches("</blockquote>").count(), 2);
+    }
+
+    #[test]
+    fn test_alert_inside_alert() {
+        // Nested alerts: each kind gets its own tag blockquote, properly closed.
+        let html =
+            render_markdown_with_heading("> [!NOTE]\n> outer\n>\n> > [!CAUTION]\n> > inner").0;
+        assert!(html.contains("blockquote-tag-note"));
+        assert!(html.contains("blockquote-tag-caution"));
+        assert_eq!(html.matches("blockquote-tag blockquote-tag-").count(), 2);
+        assert_eq!(html.matches("<blockquote").count(), 2);
+        assert_eq!(html.matches("</blockquote>").count(), 2);
+        // The inner alert sits inside the outer one.
+        let outer = html.find("blockquote-tag-note").unwrap();
+        let inner = html.find("blockquote-tag-caution").unwrap();
+        assert!(outer < inner);
+    }
+
+    #[test]
+    fn test_alert_content_after_nested_plain_quote() {
+        // Content following a nested plain blockquote must stay inside the
+        // callout (pins the plain-quote depth tracking in the alert router).
+        let html = render_markdown_with_heading("> [!TIP]\n> a\n>\n> > q\n>\n> b").0;
+        let open = html
+            .find("blockquote-tag blockquote-tag-tip")
+            .expect("alert present");
+        let close = html.rfind("</blockquote>").unwrap();
+        let inner = &html[open..close];
+        assert!(inner.contains("<p>a</p>"), "{html}");
+        assert!(inner.contains("<blockquote>\n<p>q</p>"), "{html}");
+        assert!(
+            inner.contains("<p>b</p>"),
+            "trailing alert content left the callout: {html}"
+        );
+        // Nothing renders after the callout closes.
+        assert!(!html[close..].contains("<p>"), "{html}");
+    }
+
+    #[test]
+    fn test_two_plain_quotes_inside_alert() {
+        // Two plain blockquotes in sequence inside one alert: both stay
+        // nested and the alert closes exactly once, after both.
+        let html = render_markdown_with_heading("> [!NOTE]\n> a\n>\n> > q1\n>\n> > q2").0;
+        assert_eq!(html.matches("<blockquote").count(), 3, "{html}");
+        assert_eq!(html.matches("</blockquote>").count(), 3, "{html}");
+        let open = html.find("blockquote-tag blockquote-tag-note").unwrap();
+        let close = html.rfind("</blockquote>").unwrap();
+        assert!(html[open..close].contains("<p>q1</p>"));
+        assert!(html[open..close].contains("<p>q2</p>"));
+    }
+
+    #[test]
+    fn test_alert_block_has_no_blank_lines() {
+        // Multi-paragraph alert content must not break the type-6 div invariant.
+        let md = "## T\n\n> [!NOTE]\n> first\n>\n> second\n>\n> ```\n> code\n\nmore\n> ```";
+        let html = render_presentation(md, "Test");
+        let div_block = html.split("\n\n<script>").next().unwrap();
+        for (i, line) in div_block.lines().enumerate() {
+            assert!(
+                !line.trim().is_empty(),
+                "Blank line at line {}: {:?}",
+                i + 1,
+                line
+            );
+        }
+    }
+
+    #[test]
+    fn test_alert_does_not_swallow_first_heading() {
+        // A slide that opens with an alert still gets its later heading
+        // captured (for the TOC slug) and rendered.
+        let (html, h) = render_markdown_with_heading("> [!NOTE]\n> heads up\n\n## Features\n");
+        assert!(html.contains("blockquote-tag-note"));
+        let h = h.expect("heading captured after alert");
+        assert_eq!(h.level, 2);
+        assert_eq!(h.text, "Features");
+        assert!(html.contains("<h2>Features</h2>"));
+        // End to end the deck stays intact; note the TOC anchor is only
+        // injected on a LEADING heading (unchanged designed behavior, also
+        // true for a slide that opens with prose), so a slide that opens with
+        // an admonition gets no "On This Page" entry.
+        let deck = render_presentation("> [!NOTE]\n> heads up\n\n## Features\n", "Test");
+        assert!(deck.contains("blockquote-tag-note"));
+        assert!(deck.contains("<h2>Features</h2>"));
+        assert!(!deck.contains(r#"class="header""#));
+    }
+
     // ---- slug + anchor (per-slide "On This Page" TOC) ----
 
     #[test]
@@ -758,9 +1041,8 @@ mod tests {
     #[test]
     fn test_render_presentation_anchors_first_heading() {
         let html = render_presentation("## Welcome\n\n---\n\n## Features", "Test");
-        assert!(html.contains(
-            r##"<h2 id="welcome"><a class="header" href="#welcome">Welcome</a></h2>"##
-        ));
+        assert!(html
+            .contains(r##"<h2 id="welcome"><a class="header" href="#welcome">Welcome</a></h2>"##));
         assert!(html.contains(
             r##"<h2 id="features"><a class="header" href="#features">Features</a></h2>"##
         ));
@@ -804,8 +1086,10 @@ mod tests {
     #[test]
     fn test_render_presentation_anchored_block_has_no_blank_lines() {
         // The no-blank-lines invariant must survive the anchor injection.
-        let html =
-            render_presentation("## Welcome\n\nIntro\n\n---\n\n## Features\n\n```\ncode\n```", "Test");
+        let html = render_presentation(
+            "## Welcome\n\nIntro\n\n---\n\n## Features\n\n```\ncode\n```",
+            "Test",
+        );
         let div_block = html.split("\n\n<script>").next().unwrap();
         assert!(div_block.contains(r#"<h2 id="welcome">"#));
         for (i, line) in div_block.lines().enumerate() {

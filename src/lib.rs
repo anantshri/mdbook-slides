@@ -64,7 +64,11 @@ fn process_chapter(chapter: &mut Chapter) -> Result<()> {
 /// the closing `---`)? Only the top of the file is inspected so body prose that
 /// merely mentions the phrase does not trip a false warning.
 fn looks_like_mangled_slides_frontmatter(content: &str) -> bool {
-    let head = content.chars().take(200).collect::<String>().to_ascii_lowercase();
+    let head = content
+        .chars()
+        .take(200)
+        .collect::<String>()
+        .to_ascii_lowercase();
     head.contains("slides: true") || head.contains("slides:true")
 }
 
@@ -101,10 +105,16 @@ mod tests {
     #[test]
     fn test_mangled_frontmatter_heuristic() {
         // Setext-mangled frontmatter (closing --- eaten) still carries the phrase.
-        assert!(looks_like_mangled_slides_frontmatter("slides: true\n---\n# Deck"));
-        assert!(looks_like_mangled_slides_frontmatter("## slides: true\n\n# Deck"));
+        assert!(looks_like_mangled_slides_frontmatter(
+            "slides: true\n---\n# Deck"
+        ));
+        assert!(looks_like_mangled_slides_frontmatter(
+            "## slides: true\n\n# Deck"
+        ));
         // Well-formed frontmatter and ordinary prose do not trip it.
-        assert!(!looks_like_mangled_slides_frontmatter("# Just a chapter\n\nProse."));
+        assert!(!looks_like_mangled_slides_frontmatter(
+            "# Just a chapter\n\nProse."
+        ));
         // The phrase deep in body text (past the inspected head) is ignored.
         let mut body = "x".repeat(300);
         body.push_str("slides: true");

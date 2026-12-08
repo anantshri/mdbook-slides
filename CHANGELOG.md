@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **mdBook admonitions render on slides.** GFM alert blockquotes
+  (`> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`)
+  previously fell out as plain blockquotes with the raw `[!NOTE]` marker as
+  visible text, because mdBook's renderer never sees slide markdown (the deck
+  is already raw HTML when the renderer runs). The deck renderer now parses
+  the tags (pulldown-cmark `ENABLE_GFM`) and emits mdBook's own admonition
+  markup (`blockquote-tag blockquote-tag-*` + octicon title), so admonitions
+  are styled identically to regular chapters — including dark themes — on
+  screen and in print. Slide CSS left-aligns callout body text.
+
 ### Documentation
 - README overhauled to expose the full feature surface: new "Features at a
   Glance" summary; previously undocumented capabilities now covered (progress

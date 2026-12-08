@@ -14,12 +14,17 @@
      redundant chapter-title <h1> mdbook renders right before the deck (the
      deck's first slide already carries the title, so it just produced a
      near-blank title page). Scoped via :has(+ .slides-container) so writeup
-     page titles are untouched. */
+     page titles are untouched. Another preprocessor may inject a <script>
+     between the title and the deck (per-page widgets do), which changes the
+     sibling chain — cover those shapes too. */
   div[style*="break-before"]:has(+ .slides-container),
-  div[style*="break-before"]:has(+ h1 + .slides-container) {
+  div[style*="break-before"]:has(+ h1 + .slides-container),
+  div[style*="break-before"]:has(+ script + .slides-container),
+  div[style*="break-before"]:has(+ h1 + script + .slides-container) {
     display: none;
   }
-  h1:has(+ .slides-container) {
+  h1:has(+ .slides-container),
+  h1:has(+ script + .slides-container) {
     display: none;
   }
 
@@ -54,6 +59,21 @@
 
   .slide + .slide {
     page-break-before: always;
+  }
+
+  /* Two slide chapters back to back share the same named `slide` page, and a
+     named-page switch only forces a break when the page name CHANGES, so
+     consecutive decks merged into one page sequence. Start every deck on a
+     fresh page (collapses into the portrait→slide break on normal entries). */
+  .slides-container {
+    break-before: page;
+  }
+
+  /* On screen the flex `gap` spaces a slide's blocks; print lays .slide out as
+     a block (a too-tall slide may split across pages), which drops the gap and
+     ran paragraphs, code and callouts into each other. Restore it as margins. */
+  .slide > * + * {
+    margin-top: var(--slide-gap, 1.6rem);
   }
 
   /* On paper there is no scrollbar, so the on-screen `overflow: auto` would

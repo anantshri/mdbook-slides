@@ -10,7 +10,11 @@
 .slides-container {
   position: relative;
   width: 100%;
-  height: calc(100vh - 50px);
+  /* Follow the mdbook menu bar's real height and use the dynamic viewport so
+     a phone's collapsing URL bar does not leave the deck stranded above the
+     fold. */
+  height: calc(100vh - var(--menu-bar-height, 50px));
+  height: calc(100dvh - var(--menu-bar-height, 50px));
   overflow: hidden;
   background: var(--bg);
   color: var(--fg);
@@ -30,6 +34,8 @@
   text-align: center;
   font-size: var(--slide-body-size, 2.4rem);
   line-height: 1.45;
+  /* A scroll ending at the slide's edge must not chain to the page. */
+  overscroll-behavior: contain;
 }
 
 .slide.active {
@@ -44,10 +50,17 @@
   justify-content: center;
 }
 
-/* Constrain content width within slides */
+/* Constrain content width within slides. border-box keeps padded children
+   (lists, blockquotes, tables) inside the column: with content-box their own
+   padding pushed them wider than the slide and grew a horizontal scrollbar.
+   flex-shrink: 0 keeps every child at its natural height in the scrolling
+   flex column (a scroll container like a table would otherwise collapse to
+   nothing). */
 .slide > * {
   max-width: var(--slide-content-max-width, 80%);
   width: 100%;
+  box-sizing: border-box;
+  flex-shrink: 0;
 }
 
 .slide > h1,
@@ -73,6 +86,45 @@
 .slide > ul,
 .slide > ol {
   text-align: left;
+}
+
+/* The flex `gap` spaces the slide's blocks; a block's own vertical margins do
+   not collapse inside a flex container, so they stacked on top of the gap
+   (~3.5rem between paragraphs and lists). Non-heading blocks are spaced by
+   the gap alone; headings keep their margins. */
+.slide > :is(p, ul, ol, blockquote, pre, table, .cols, details) {
+  margin-block: 0;
+}
+/* Markdown wraps each item of a "loose" list (blank lines between items) in
+   <p>; without these, item margins double the space between items. */
+.slide li > p {
+  margin-block: 0;
+}
+.slide li > :is(ul, ol) {
+  margin-block: 0.4em 0;
+}
+/* mdBook themes often set an explicit font-size on `p`, which then rendered
+   loose-list items smaller than tight items in the same deck. Paragraphs take
+   the size of their container (slide body, list item or quote). */
+.slide p {
+  font-size: inherit;
+}
+
+/* mdBook admonitions (GFM alerts): the preprocessor emits mdBook's own
+   blockquote-tag markup (see src/html_template.rs), styled by mdBook's
+   general.css via the theme's --blockquote-*-color variables. Re-align the
+   content: .slide centres text, but callouts read better left-aligned. */
+.slide .blockquote-tag {
+  text-align: left;
+}
+.slide .blockquote-tag p:last-child {
+  margin-bottom: 0;
+}
+
+/* Long URLs / identifiers in table cells wrap instead of widening the table. */
+.slide td code,
+.slide th code {
+  overflow-wrap: anywhere;
 }
 
 /* Keep diagrams and images inside the slide. */
@@ -110,6 +162,11 @@
 }
 .slide .cols.cols-1-2 { grid-template-columns: 1fr 2fr; }
 .slide .cols.cols-2-1 { grid-template-columns: 2fr 1fr; }
+/* `cols-middle` centres the columns vertically (e.g. steps beside a
+   screenshot); the default stays top-aligned. */
+.slide .cols.cols-middle {
+  align-items: center;
+}
 .slide .cols img,
 .slide .cols svg { max-width: 100%; }
 
@@ -182,6 +239,27 @@
 }
 .slides-zone.prev { left: 0; justify-content: flex-start; }
 .slides-zone.next { right: 0; justify-content: flex-end; }
+
+/* While a slide still has content below the fold (the embedded JS toggles
+   .has-more), fade its bottom edge as a keep-scrolling cue; the fade
+   disappears at the end of the slide. */
+.slide.has-more {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 96px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 96px), transparent);
+}
+
+/* Wide tables scroll sideways inside the slide instead of squeezing every
+   cell to a few characters. (Screen only; print re-asserts its own layout.) */
+@media screen and (max-width: 820px) {
+  .slide table {
+    display: block;
+    overflow-x: auto;
+  }
+  .slide td,
+  .slide th {
+    min-width: 9em;
+  }
+}
 
 @media (max-width: 820px) {
   .slide { padding: var(--slide-padding-narrow, 4rem 2.4rem); }

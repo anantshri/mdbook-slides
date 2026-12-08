@@ -110,6 +110,17 @@
   font-size: inherit;
 }
 
+/* mdBook admonitions (GFM alerts): the preprocessor emits mdBook's own
+   blockquote-tag markup (see src/html_template.rs), styled by mdBook's
+   general.css via the theme's --blockquote-*-color variables. Re-align the
+   content: .slide centres text, but callouts read better left-aligned. */
+.slide .blockquote-tag {
+  text-align: left;
+}
+.slide .blockquote-tag p:last-child {
+  margin-bottom: 0;
+}
+
 /* Long URLs / identifiers in table cells wrap instead of widening the table. */
 .slide td code,
 .slide th code {

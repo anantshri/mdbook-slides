@@ -35,14 +35,31 @@ fn test_mixed_book_slides_and_normal() {
     // Verify slides chapter was transformed
     let mut items = book.iter();
     if let Some(BookItem::Chapter(slides)) = items.next() {
-        assert!(slides.content.starts_with("<div"), "Should start with HTML div");
-        assert!(slides.content.contains("Slide 1"), "Should preserve slide content");
-        assert!(slides.content.contains("Slide 3"), "Should preserve all slides");
-        assert!(!slides.content.contains("slides: true"), "Should strip frontmatter");
-        // Navigation zones and the chapter-name orientation label are present.
-        assert!(slides.content.contains("class=\"slides-zone next\""), "Should render nav zones");
         assert!(
-            slides.content.contains("<div class=\"slides-chapter\"><span>My Slides</span></div>"),
+            slides.content.starts_with("<div"),
+            "Should start with HTML div"
+        );
+        assert!(
+            slides.content.contains("Slide 1"),
+            "Should preserve slide content"
+        );
+        assert!(
+            slides.content.contains("Slide 3"),
+            "Should preserve all slides"
+        );
+        assert!(
+            !slides.content.contains("slides: true"),
+            "Should strip frontmatter"
+        );
+        // Navigation zones and the chapter-name orientation label are present.
+        assert!(
+            slides.content.contains("class=\"slides-zone next\""),
+            "Should render nav zones"
+        );
+        assert!(
+            slides
+                .content
+                .contains("<div class=\"slides-chapter\"><span>My Slides</span></div>"),
             "Should render the chapter-name label"
         );
     } else {
@@ -51,7 +68,10 @@ fn test_mixed_book_slides_and_normal() {
 
     // Verify normal chapter was left unchanged
     if let Some(BookItem::Chapter(normal)) = items.next() {
-        assert_eq!(normal.content, normal_content, "Normal chapter should be unchanged");
+        assert_eq!(
+            normal.content, normal_content,
+            "Normal chapter should be unchanged"
+        );
     } else {
         panic!("Second item should be a chapter");
     }
@@ -122,8 +142,37 @@ fn test_slides_appear_in_toc_markup() {
     let html = mdbook_slides::html_template::render_presentation(&parsed.content, "Deck");
 
     // mdBook shape: <h2 id="slug"><a class="header" href="#slug">Text</a></h2>
-    assert!(html.contains(r##"<h2 id="welcome"><a class="header" href="#welcome">Welcome</a></h2>"##));
-    assert!(html.contains(r##"<h2 id="features"><a class="header" href="#features">Features</a></h2>"##));
+    assert!(
+        html.contains(r##"<h2 id="welcome"><a class="header" href="#welcome">Welcome</a></h2>"##)
+    );
+    assert!(html
+        .contains(r##"<h2 id="features"><a class="header" href="#features">Features</a></h2>"##));
     // Duplicate "Welcome" title deduplicated mdBook-style.
-    assert!(html.contains(r##"<h2 id="welcome-1"><a class="header" href="#welcome-1">Welcome</a></h2>"##));
+    assert!(html
+        .contains(r##"<h2 id="welcome-1"><a class="header" href="#welcome-1">Welcome</a></h2>"##));
+}
+
+#[test]
+fn test_mdbook_admonitions_render_in_slides() {
+    // mdBook admonitions (GFM alerts, > [!NOTE] etc.) must render as mdBook's
+    // admonition markup — a plain blockquote with a literal "[!NOTE]" line is
+    // what the preprocessor produced before, and mdBook's renderer never sees
+    // slide markdown to fix it up.
+    let content = "---\nslides: true\n---\n## Care\n\n> [!NOTE]\n> Note the tarpit.\n\n---\n\n> [!WARNING]\n> Slippery.\n";
+    let parsed = mdbook_slides::frontmatter::parse_frontmatter(content).unwrap();
+    let html = mdbook_slides::html_template::render_presentation(&parsed.content, "Deck");
+
+    assert!(
+        html.contains("blockquote-tag blockquote-tag-note"),
+        "{html}"
+    );
+    assert!(
+        html.contains("blockquote-tag blockquote-tag-warning"),
+        "{html}"
+    );
+    assert!(html.contains("Note the tarpit."));
+    assert!(html.contains("Slippery."));
+    // The raw GFM markers never leak as visible text.
+    assert!(!html.contains("[!NOTE]"));
+    assert!(!html.contains("[!WARNING]"));
 }

@@ -17,6 +17,7 @@ An [mdbook](https://rust-lang.github.io/mdBook/) preprocessor that turns markdow
 
 - Decks are plain markdown: `slides: true` frontmatter, `---` separators — nothing new to learn ([Authoring](#authoring))
 - Rich markdown inside slides: tables, **strikethrough**, **task lists**, fenced code with mdBook's syntax highlighting
+- **mdBook admonitions** (`> [!NOTE]` etc.) render with mdBook's native styling — icons, colors, dark themes ([Markdown inside slides](#markdown-inside-slides))
 - Speaker notes (`Note:` / `Notes:`) live in the file but are stripped from output
 - Heading-only slides **auto-center** as section-divider / title slides
 - Opt-in **two-column layout** with weighted splits (`cols-1-2`, `cols-2-1`) and vertical centering (`cols-middle`)
@@ -171,13 +172,14 @@ Slides render the full mdBook markdown dialect via pulldown-cmark:
 
 - Headings, paragraphs, ordered/unordered/nested lists
 - **Tables**, **strikethrough** (`~~like this~~`), **task lists** (`- [x] done`)
+- **mdBook admonitions** — `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]` — render exactly as they do in regular chapters: mdBook's octicon title, colored bar, and theme-aware colors (see the [admonition docs](https://rust-lang.github.io/mdBook/format/markdown.html#admonitions))
 - Fenced code blocks with syntax highlighting via mdbook's built-in highlighter
 - Images, links, blockquotes
 
 A few layout behaviors worth knowing:
 
 - Content is centered horizontally in a column of up to 80% of the slide width; code
-  blocks and lists left-align inside it.
+  blocks, lists, and admonition body text left-align inside it.
 - Images and SVGs are capped at 60% of the viewport height (`--slide-media-max-h`) so
   they can never push a diagram off the slide.
 - Wide tables on narrow screens scroll sideways inside the slide instead of squeezing
@@ -279,7 +281,8 @@ A few details:
 
 - Use `##` (h2) or deeper for slide titles you want in the TOC — mdBook's panel
   lists `h2`–`h6` only, so a slide whose title is a single `#` (h1) won't get an
-  entry.
+  entry. The title must also be the slide's **first element** (an admonition or
+  blockquote placed before the title means the slide gets no entry).
 - Only each slide's **first** heading becomes a TOC entry; additional headings on
   the same slide stay on the slide but don't clutter the panel.
 - A slide with no heading simply gets no entry.
