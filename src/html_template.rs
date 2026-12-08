@@ -450,9 +450,10 @@ const SLIDESHOW_JS: &str = r#"document.addEventListener('DOMContentLoaded', func
   }
 
   // Scroll-first vertical navigation. A slide taller than the screen is read
-  // with ArrowDown/ArrowUp (a few lines) and Space/Shift+Space (most of a
-  // screen, like paging); the slide changes only at its top/bottom edge.
-  // ArrowLeft/ArrowRight always change slides.
+  // with ArrowDown/ArrowUp (a few lines) and Space/Shift+Space/PageDown/PageUp
+  // (most of a screen, like paging); the slide changes only at its top/bottom
+  // edge. ArrowLeft/ArrowRight always change slides, and so do N/P — presenter
+  // clickers commonly send those instead of arrows.
   function scrollStep(slide, delta) {
     var maxTop = slide.scrollHeight - slide.clientHeight;
     var now = Date.now();
@@ -465,23 +466,30 @@ const SLIDESHOW_JS: &str = r#"document.addEventListener('DOMContentLoaded', func
 
   document.addEventListener('keydown', function(e) {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' &&
-        e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== ' ') return;
+        e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== ' ' &&
+        e.key !== 'PageDown' && e.key !== 'PageUp' &&
+        e.key !== 'n' && e.key !== 'N' && e.key !== 'p' && e.key !== 'P') return;
     if (isEditable(e.target) || e.ctrlKey || e.altKey || e.metaKey) {
       e.stopPropagation();
       return;
     }
-    if (e.key === 'ArrowRight') { if (goNext()) e.preventDefault(); return; }
-    if (e.key === 'ArrowLeft') { if (goPrev()) e.preventDefault(); return; }
+    // N/P (and the arrows) always change slides.
+    var back = e.key === 'ArrowLeft' || e.key === 'p' || e.key === 'P';
+    var fwd = e.key === 'ArrowRight' || e.key === 'n' || e.key === 'N';
+    if (fwd) { if (goNext()) e.preventDefault(); return; }
+    if (back) { if (goPrev()) e.preventDefault(); return; }
     var slide = slides[current];
     if (!slide) return;
     var maxTop = slide.scrollHeight - slide.clientHeight;
     var now = Date.now();
     var from = lastScroll.target != null && now - lastScroll.at < 600
       ? lastScroll.target : slide.scrollTop;
-    var down = e.key === 'ArrowDown' || (e.key === ' ' && !e.shiftKey);
+    var paging = e.key === ' ' || e.key === 'PageDown' || e.key === 'PageUp';
+    var down = e.key === 'ArrowDown' || e.key === 'PageDown' ||
+      (e.key === ' ' && !e.shiftKey);
     var canScroll = down ? from < maxTop - 2 : from > 2;
     if (canScroll) {
-      scrollStep(slide, (down ? 1 : -1) * (e.key === ' ' ? slide.clientHeight * 0.85 : 120));
+      scrollStep(slide, (down ? 1 : -1) * (paging ? slide.clientHeight * 0.85 : 120));
       e.preventDefault();
       e.stopPropagation();
     } else if (down) {
@@ -585,6 +593,16 @@ mod tests {
         assert!(SLIDESHOW_JS.contains("current-header"));
         // Deck position is exposed for themes.
         assert!(SLIDESHOW_JS.contains("--slide-progress"));
+    }
+
+    #[test]
+    fn test_slideshow_js_presenter_keys() {
+        // Presenter clickers send PageDown/PageUp (and often N/P) instead of
+        // arrows, so both must reach the same navigation paths.
+        assert!(SLIDESHOW_JS.contains("'PageDown'"));
+        assert!(SLIDESHOW_JS.contains("'PageUp'"));
+        assert!(SLIDESHOW_JS.contains("e.key === 'n'"));
+        assert!(SLIDESHOW_JS.contains("e.key === 'p'"));
     }
 
     #[test]

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Presenter-clicker keys.** PageDown/PageUp page through a tall slide and
+  change slides at its edges, exactly like Space/Shift+Space, and N/P always
+  advance/retreat by one slide — so clickers that send page up/down or N/P
+  instead of arrow keys work without configuration (`src/html_template.rs`).
+
 ## [0.5.0] - 2026-12-06
 
 ### Added

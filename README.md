@@ -122,16 +122,18 @@ No external runtime, no CDN, no framework. The slideshow is pure HTML/CSS/JS emb
 
 | Key | Action |
 |-----|--------|
-| Right | Next slide |
-| Left | Previous slide |
-| Down / Space | Scroll the slide; next slide once its bottom edge is reached |
-| Up / Shift+Space | Scroll the slide; previous slide once its top edge is reached |
+| Right / N | Next slide |
+| Left / P | Previous slide |
+| Down / Space / PageDown | Scroll the slide; next slide once its bottom edge is reached |
+| Up / Shift+Space / PageUp | Scroll the slide; previous slide once its top edge is reached |
 | Right on last slide | Navigate to next chapter |
 | Left on first slide | Navigate to previous chapter |
 
 A slide taller than the screen **scrolls first**: the vertical keys move
 through its content and only change slides at the slide's top/bottom edge
-(ArrowLeft/ArrowRight always change slides). Keys are ignored while typing in a
+(ArrowLeft/ArrowRight/N/P always change slides). PageDown/PageUp move most of a
+screen, like Space, so a **presenter clicker** that sends page up/down (or N/P)
+works without configuration. Keys are ignored while typing in a
 text field or combined with Ctrl/Alt/Meta, and a slide you re-enter starts at
 its top. While content remains below the fold, the slide's bottom edge fades as
 a keep-scrolling cue.
