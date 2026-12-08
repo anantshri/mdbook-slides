@@ -568,9 +568,10 @@ const SLIDESHOW_JS: &str = r#"document.addEventListener('DOMContentLoaded', func
   }
 
   // Scroll-first vertical navigation. A slide taller than the screen is read
-  // with ArrowDown/ArrowUp (a few lines) and Space/Shift+Space (most of a
-  // screen, like paging); the slide changes only at its top/bottom edge.
-  // ArrowLeft/ArrowRight always change slides.
+  // with ArrowDown/ArrowUp (a few lines) and Space/Shift+Space/PageDown/PageUp
+  // (most of a screen, like paging); the slide changes only at its top/bottom
+  // edge. ArrowLeft/ArrowRight always change slides, and so do N/P —
+  // presenter clickers commonly send those instead of arrows (issue #7).
   function scrollStep(slide, delta) {
     var maxTop = slide.scrollHeight - slide.clientHeight;
     var now = Date.now();
@@ -582,24 +583,34 @@ const SLIDESHOW_JS: &str = r#"document.addEventListener('DOMContentLoaded', func
   }
 
   document.addEventListener('keydown', function(e) {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' &&
-        e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== ' ') return;
+    var k = e.key;
+    // Presentation clickers: most send PageUp/PageDown, some send N/P
+    // (issue #7). PageDown/PageUp mirror Space/Shift+Space (scroll-first, so
+    // a tall slide stays readable from a clicker); N/P mirror
+    // ArrowRight/ArrowLeft (always change slides). Shift+N/Shift+P also work.
+    var clickerNext = k === 'n' || k === 'N';
+    var clickerPrev = k === 'p' || k === 'P';
+    if (k !== 'ArrowRight' && k !== 'ArrowLeft' &&
+        k !== 'ArrowDown' && k !== 'ArrowUp' && k !== ' ' &&
+        k !== 'PageDown' && k !== 'PageUp' &&
+        !clickerNext && !clickerPrev) return;
     if (isEditable(e.target) || e.ctrlKey || e.altKey || e.metaKey) {
       e.stopPropagation();
       return;
     }
-    if (e.key === 'ArrowRight') { if (goNext()) e.preventDefault(); return; }
-    if (e.key === 'ArrowLeft') { if (goPrev()) e.preventDefault(); return; }
+    if (k === 'ArrowRight' || clickerNext) { if (goNext()) e.preventDefault(); return; }
+    if (k === 'ArrowLeft' || clickerPrev) { if (goPrev()) e.preventDefault(); return; }
     var slide = slides[current];
     if (!slide) return;
     var maxTop = slide.scrollHeight - slide.clientHeight;
     var now = Date.now();
     var from = lastScroll.target != null && now - lastScroll.at < 600
       ? lastScroll.target : slide.scrollTop;
-    var down = e.key === 'ArrowDown' || (e.key === ' ' && !e.shiftKey);
+    var paging = k === ' ' || k === 'PageDown' || k === 'PageUp';
+    var down = k === 'ArrowDown' || k === 'PageDown' || (k === ' ' && !e.shiftKey);
     var canScroll = down ? from < maxTop - 2 : from > 2;
     if (canScroll) {
-      scrollStep(slide, (down ? 1 : -1) * (e.key === ' ' ? slide.clientHeight * 0.85 : 120));
+      scrollStep(slide, (down ? 1 : -1) * (paging ? slide.clientHeight * 0.85 : 120));
       e.preventDefault();
       e.stopPropagation();
     } else if (down) {
@@ -1134,6 +1145,26 @@ mod tests {
             );
         }
         assert!(html.contains("<span>Multi Line</span>"));
+    }
+
+    #[test]
+    fn test_slideshow_js_clicker_keys() {
+        // Presentation clickers send PageUp/PageDown (most) or N/P (some) —
+        // issue #7. Both aliases must be handled, case-insensitively for
+        // n/p (Shift variants), behind the editable/modifier guard.
+        assert!(SLIDESHOW_JS.contains("'PageDown'"));
+        assert!(SLIDESHOW_JS.contains("'PageUp'"));
+        assert!(SLIDESHOW_JS.contains("'n'") && SLIDESHOW_JS.contains("'N'"));
+        assert!(SLIDESHOW_JS.contains("'p'") && SLIDESHOW_JS.contains("'P'"));
+        // The aliases must be wired into the always-change-slide branches.
+        assert!(SLIDESHOW_JS.contains("k === 'ArrowRight' || clickerNext"));
+        assert!(SLIDESHOW_JS.contains("k === 'ArrowLeft' || clickerPrev"));
+        // PageDown/PageUp ride the Space path (scroll-first), not the
+        // always-change-slide path.
+        assert!(SLIDESHOW_JS.contains("k === 'PageDown' || (k === ' ' && !e.shiftKey)"));
+        assert!(SLIDESHOW_JS.contains("paging = k === ' ' || k === 'PageDown'"));
+        // The guard still excludes modifier combos (e.g. Ctrl+P must print).
+        assert!(SLIDESHOW_JS.contains("e.ctrlKey || e.altKey || e.metaKey"));
     }
 
     #[test]

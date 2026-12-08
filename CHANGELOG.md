@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Presentation clicker support** ([#7](https://github.com/anantshri/mdbook-slides/issues/7)).
+  PageUp/PageDown — what most clickers send — now navigate like
+  Space/Shift+Space (scroll a tall slide first, change slides at its edges),
+  and N/P — what some clickers send — navigate like ArrowRight/ArrowLeft
+  (always change slides). Shift+N/Shift+P work; the keys stay ignored while
+  typing in a text field or with Ctrl/Alt/Meta held, so Ctrl+P still prints.
+
+### Fixed
 - **mdBook admonitions render on slides.** GFM alert blockquotes
   (`> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`)
   previously fell out as plain blockquotes with the raw `[!NOTE]` marker as

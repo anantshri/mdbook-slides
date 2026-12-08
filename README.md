@@ -25,6 +25,7 @@ An [mdbook](https://rust-lang.github.io/mdBook/) preprocessor that turns markdow
 **Viewing & navigation**
 
 - Keyboard-first: arrows change slides; `Down`/`Space` and `Up`/`Shift+Space` scroll tall slides and only change slides at the edges ([Navigation](#navigation))
+- **Presentation clickers work**: PageUp/PageDown (most remotes) and N/P (some remotes) are handled ([Navigation](#navigation))
 - Click or tap the left/right edge; boundary navigation crosses into the next/previous chapter
 - **Progress counter** (`N / M`) and **chapter-name pill** — theme-agnostic, legible on every mdBook theme including the dark ones, hidden in print
 - **Deep-linkable**: `#slide-N` for a specific slide, heading slugs for the slide containing a heading
@@ -239,17 +240,24 @@ side-by-side when printing.
 
 | Key | Action |
 |-----|--------|
-| Right | Next slide |
-| Left | Previous slide |
-| Down / Space | Scroll the slide; next slide once its bottom edge is reached |
-| Up / Shift+Space | Scroll the slide; previous slide once its top edge is reached |
+| Right / N | Next slide |
+| Left / P | Previous slide |
+| Down / Space / PageDown | Scroll the slide; next slide once its bottom edge is reached |
+| Up / Shift+Space / PageUp | Scroll the slide; previous slide once its top edge is reached |
 | Right on last slide | Navigate to next chapter |
 | Left on first slide | Navigate to previous chapter |
 
+**Presentation clickers work.** Most remotes send PageUp/PageDown and some
+send N/P — all four are handled ([issue #7](https://github.com/anantshri/mdbook-slides/issues/7)),
+so a tall slide stays scrollable from the clicker (PageDown/PageUp ride the
+scroll-first path) and N/P change slides directly. These keys are ignored
+while typing in a text field or combined with Ctrl/Alt/Meta (Ctrl+P still
+prints).
+
 A slide taller than the screen **scrolls first**: the vertical keys move
-through its content (Space moves most of a screen, like paging; the arrows move a
-few lines) and only change slides at the slide's top/bottom edge
-(ArrowLeft/ArrowRight always change slides). Keys are ignored while typing in a
+through its content (Space/PageDown move most of a screen, like paging; the
+arrows move a few lines) and only change slides at the slide's top/bottom edge
+(ArrowLeft/ArrowRight/N/P always change slides). Keys are ignored while typing in a
 text field or combined with Ctrl/Alt/Meta, and a slide you re-enter starts at
 its top. While content remains below the fold, the slide's bottom edge fades as
 a keep-scrolling cue.
